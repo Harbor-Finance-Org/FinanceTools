@@ -16,7 +16,7 @@ Open the local URL printed by Vite, usually `http://127.0.0.1:5173/`.
 The mint accent color can be customized with:
 
 ```env
-VITE_ACCENT_COLOR=#7CFFCB
+VITE_ACCENT_COLOR=#25db92
 ```
 
 If the variable is missing or invalid, the app falls back to `#7CFFCB`.
