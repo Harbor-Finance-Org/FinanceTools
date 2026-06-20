@@ -1,8 +1,14 @@
-export type ContributionFrequency = "none" | "daily" | "monthly" | "annually";
+import type {
+  CompoundFrequency,
+  ContributionFrequency,
+  MonthlyContributionOverrides,
+} from "../shared/financeTypes";
 
-export type CompoundFrequency = "daily" | "monthly" | "quarterly" | "annually";
-
-export type MonthlyContributionOverrides = Record<number, number>;
+export type {
+  CompoundFrequency,
+  ContributionFrequency,
+  MonthlyContributionOverrides,
+} from "../shared/financeTypes";
 
 export type CompoundInterestInputs = {
   initialAmount: number;

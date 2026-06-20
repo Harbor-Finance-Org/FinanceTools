@@ -5,9 +5,14 @@ import type {
   ContributionFrequency,
   MonthlyScheduleRow,
 } from "./types";
+import {
+  calculateDurationMonths,
+  clampNonNegative,
+  DAYS_PER_YEAR,
+  MONTHS_PER_YEAR,
+} from "../shared/financeMath";
 
-const MONTHS_PER_YEAR = 12;
-const DAYS_PER_YEAR = 365;
+const MAX_MONTHS = 100 * MONTHS_PER_YEAR;
 const AVERAGE_DAYS_PER_MONTH = DAYS_PER_YEAR / MONTHS_PER_YEAR;
 
 export function generateMonthlySchedule(
@@ -23,7 +28,7 @@ export function generateMonthlySchedule(
   let cumulativeContributions = 0;
   let cumulativeInterest = 0;
 
-  for (let month = 1; month <= totalMonths; month += 1) {
+  for (let month = 1; month <= Math.min(totalMonths, MAX_MONTHS); month += 1) {
     const startingBalance = balance;
     const contribution = resolveMonthlyContribution(inputs, month);
     const balanceAfterContribution = startingBalance + contribution;
@@ -56,10 +61,7 @@ export function generateMonthlySchedule(
 }
 
 export function calculateTotalMonths(years: number, months: number): number {
-  const monthsFromYears = safeNumber(years) * MONTHS_PER_YEAR;
-  const explicitMonths = safeNumber(months);
-
-  return Math.max(0, Math.round(monthsFromYears + explicitMonths));
+  return calculateDurationMonths(years, months);
 }
 
 export function convertAprToMonthlyRate(
@@ -135,20 +137,4 @@ function formatMonthLabel(month: number): string {
   const monthInYear = ((month - 1) % MONTHS_PER_YEAR) + 1;
 
   return `Year ${year}, Month ${monthInYear}`;
-}
-
-function clampNonNegative(value: number): number {
-  if (!Number.isFinite(value) || value < 0) {
-    return 0;
-  }
-
-  return value;
-}
-
-function safeNumber(value: number): number {
-  if (!Number.isFinite(value) || value < 0) {
-    return 0;
-  }
-
-  return value;
 }

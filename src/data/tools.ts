@@ -21,8 +21,9 @@ export const tools: ToolDefinition[] = [
     id: "loan-calculator",
     name: "Loan Calculator",
     description:
-      "Estimate payments, interest, and payoff timing for fixed-rate loans.",
-    status: "coming-soon",
+      "Compare fixed-rate loans with extra principal payments, interest saved, and payoff timing.",
+    status: "available",
+    path: "/tools/loan-calculator",
   },
   {
     id: "savings-goal",

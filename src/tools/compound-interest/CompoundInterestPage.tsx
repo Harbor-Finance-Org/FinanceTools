@@ -13,7 +13,12 @@ import {
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import { useCurrency } from "../../app/CurrencyContext";
 import { Field } from "../../components/Field";
+import { NumberInput, SelectInput } from "../../components/FormControls";
 import { MetricCard } from "../../components/MetricCard";
+import {
+  MonthlyBreakdownTable,
+  type MonthlyBreakdownTableColumn,
+} from "../../components/MonthlyBreakdownTable";
 import { getAccentColor } from "../../app/accentColor";
 import {
   calculateTotalMonths,
@@ -108,7 +113,90 @@ export function CompoundInterestPage() {
       };
     });
   }
-  
+
+  const breakdownColumns: Array<MonthlyBreakdownTableColumn<MonthlyScheduleRow>> =
+    [
+      {
+        key: "month",
+        header: "Month",
+        className: "whitespace-nowrap",
+        render: (row) => row.label,
+      },
+      {
+        key: "startingBalance",
+        header: "Starting balance",
+        className: "whitespace-nowrap text-muted-ink",
+        render: (row) => formatCurrency(row.startingBalance),
+      },
+      {
+        key: "contribution",
+        header: "Contribution",
+        className: "min-w-[180px]",
+        render: (row) => {
+          const hasOverride = Number.isFinite(
+            inputs.monthlyContributionOverrides[row.month],
+          );
+
+          return (
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={0}
+                step={50}
+                value={
+                  hasOverride
+                    ? inputs.monthlyContributionOverrides[row.month]
+                    : roundForInput(row.contribution)
+                }
+                onChange={(event) =>
+                  updateMonthlyContribution(row.month, event.target.value)
+                }
+                className={`h-9 w-28 rounded-lg border px-2 text-sm font-medium text-ink outline-none transition focus:ring-2 focus:ring-[var(--color-accent)] ${
+                  hasOverride
+                    ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
+                    : "border-line bg-white"
+                }`}
+                aria-label={`Contribution for ${row.label}`}
+              />
+              {hasOverride ? (
+                <button
+                  type="button"
+                  onClick={() => clearMonthlyContributionOverride(row.month)}
+                  className="rounded-full px-2 py-1 text-xs font-medium text-muted-ink transition hover:bg-pane hover:text-ink focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        key: "interestEarned",
+        header: "Interest earned",
+        className: "whitespace-nowrap text-muted-ink",
+        render: (row) => formatCurrency(row.interestEarned),
+      },
+      {
+        key: "endingBalance",
+        header: "Ending balance",
+        className: "whitespace-nowrap font-medium text-ink",
+        render: (row) => formatCurrency(row.endingBalance),
+      },
+      {
+        key: "cumulativeContributions",
+        header: "Cumulative contributions",
+        className: "whitespace-nowrap text-muted-ink",
+        render: (row) => formatCurrency(row.cumulativeContributions),
+      },
+      {
+        key: "cumulativeInterest",
+        header: "Cumulative interest",
+        className: "whitespace-nowrap text-muted-ink",
+        render: (row) => formatCurrency(row.cumulativeInterest),
+      },
+    ];
+
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
       <Link
@@ -337,8 +425,8 @@ export function CompoundInterestPage() {
                     width={72}
                   />
                   <Tooltip
-                    formatter={(value: number, name: string) => [
-                      formatCurrency(value),
+                    formatter={(value, name) => [
+                      formatCurrency(Number(value ?? 0)),
                       name === "Total Contributions"
                         ? "Total contributions"
                         : "Compounded value",
@@ -381,183 +469,16 @@ export function CompoundInterestPage() {
       </div>
 
       <MonthlyBreakdownTable
+        title="Monthly breakdown"
+        description="Edit a month to override that contribution only."
         rows={result.rows}
-        formatCurrency={formatCurrency}
-        overrides={inputs.monthlyContributionOverrides}
-        onContributionChange={updateMonthlyContribution}
-        onClearOverride={clearMonthlyContributionOverride}
+        columns={breakdownColumns}
+        getMonth={(row) => row.month}
+        getRowKey={(row) => row.month}
+        emptyMessage="Enter a timeframe greater than zero."
+        expandAllByDefault
       />
     </div>
-  );
-}
-
-type NumberInputProps = {
-  value: number;
-  min?: number;
-  step?: number;
-  suffix?: string;
-  onChange: (value: number) => void;
-};
-
-function NumberInput({
-  value,
-  min,
-  step = 1,
-  suffix,
-  onChange,
-}: NumberInputProps) {
-  return (
-    <div className="relative">
-      <input
-        type="number"
-        value={Number.isFinite(value) ? value : ""}
-        min={min}
-        step={step}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className={`h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-control outline-none transition focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)] ${
-          suffix ? "pr-10" : ""
-        }`}
-      />
-      {suffix ? (
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-ink">
-          {suffix}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-type SelectInputProps = {
-  value: string;
-  options: Array<{ label: string; value: string }>;
-  onChange: (value: string) => void;
-};
-
-function SelectInput({ value, options, onChange }: SelectInputProps) {
-  return (
-    <select
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-control outline-none transition focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-type MonthlyBreakdownTableProps = {
-  rows: MonthlyScheduleRow[];
-  formatCurrency: (value: number) => string;
-  overrides: MonthlyContributionOverrides;
-  onContributionChange: (month: number, value: string) => void;
-  onClearOverride: (month: number) => void;
-};
-
-function MonthlyBreakdownTable({
-  rows,
-  formatCurrency,
-  overrides,
-  onContributionChange,
-  onClearOverride,
-}: MonthlyBreakdownTableProps) {
-  return (
-    <section className="rounded-[22px] border border-white/80 bg-white/85 p-5 shadow-panel backdrop-blur">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-ink">Monthly breakdown</h2>
-          <p className="mt-1 text-sm text-muted-ink">
-            Edit a month to override that contribution only.
-          </p>
-        </div>
-        <p className="text-sm font-medium text-muted-ink">{rows.length} rows</p>
-      </div>
-
-      <div className="mt-5 overflow-x-auto rounded-2xl border border-line bg-white">
-        {rows.length > 0 ? (
-          <table className="min-w-[980px] w-full border-collapse text-left text-sm">
-            <thead className="bg-pane text-xs uppercase tracking-[0.08em] text-muted-ink">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Month</th>
-                <th className="px-4 py-3 font-semibold">Starting balance</th>
-                <th className="px-4 py-3 font-semibold">Contribution</th>
-                <th className="px-4 py-3 font-semibold">Interest earned</th>
-                <th className="px-4 py-3 font-semibold">Ending balance</th>
-                <th className="px-4 py-3 font-semibold">Cumulative contributions</th>
-                <th className="px-4 py-3 font-semibold">Cumulative interest</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((row) => {
-                const hasOverride = Number.isFinite(overrides[row.month]);
-
-                return (
-                  <tr key={row.month} className="align-top">
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
-                      {row.label}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-ink">
-                      {formatCurrency(row.startingBalance)}
-                    </td>
-                    <td className="min-w-[180px] px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min={0}
-                          step={50}
-                          value={
-                            hasOverride
-                              ? overrides[row.month]
-                              : roundForInput(row.contribution)
-                          }
-                          onChange={(event) =>
-                            onContributionChange(row.month, event.target.value)
-                          }
-                          className={`h-9 w-28 rounded-lg border px-2 text-sm font-medium text-ink outline-none transition focus:ring-2 focus:ring-[var(--color-accent)] ${
-                            hasOverride
-                              ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
-                              : "border-line bg-white"
-                          }`}
-                          aria-label={`Contribution for ${row.label}`}
-                        />
-                        {hasOverride ? (
-                          <button
-                            type="button"
-                            onClick={() => onClearOverride(row.month)}
-                            className="rounded-full px-2 py-1 text-xs font-medium text-muted-ink transition hover:bg-pane hover:text-ink focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-                          >
-                            Clear
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-ink">
-                      {formatCurrency(row.interestEarned)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
-                      {formatCurrency(row.endingBalance)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-ink">
-                      {formatCurrency(row.cumulativeContributions)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-ink">
-                      {formatCurrency(row.cumulativeInterest)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        ) : (
-          <div className="flex min-h-48 items-center justify-center text-sm font-medium text-muted-ink">
-            Enter a timeframe greater than zero.
-          </div>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -569,10 +490,10 @@ function getValidationMessages(
     initialAmount:
       inputs.initialAmount < 0 ? "Initial amount cannot be negative." : "",
     annualPercentageRate:
-      inputs.annualPercentageRate < 0 ? "APR cannot be negative." : "",
+      inputs.annualPercentageRate < 0 ? "APR cannot be negative." : inputs.annualPercentageRate >= 100 ? "APR cannot be more than 100%" : "",
     contributionAmount:
       inputs.contributionAmount < 0 ? "Contribution cannot be negative." : "",
-    timeframe: totalMonths <= 0 ? "Timeframe must be at least one month." : "",
+    timeframe: totalMonths <= 0 ? "Timeframe must be at least one month." : totalMonths >= 1200 ? "Timeframe cannot be more than 100 years" : ""
   };
 }
 

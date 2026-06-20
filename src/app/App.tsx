@@ -5,6 +5,7 @@ import { LandingPage } from "./LandingPage";
 import { getAccentColor, getReadableTextColor } from "./accentColor";
 import { tools } from "../data/tools";
 import { CompoundInterestPage } from "../tools/compound-interest/CompoundInterestPage";
+import { LoanCalculatorPage } from "../tools/loan-calculator/LoanCalculatorPage";
 
 export function App() {
   useEffect(() => {
@@ -24,6 +25,7 @@ export function App() {
           path="/tools/compound-interest"
           element={<CompoundInterestPage />}
         />
+        <Route path="/tools/loan-calculator" element={<LoanCalculatorPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
