@@ -173,6 +173,24 @@ export function validateBaseLoanInputs(
     }
   }
 
+  const invalidOverride = Object.entries(
+    inputs.monthlyExtraPrincipalOverrides,
+  ).find(([month, amount]) => {
+    const parsedMonth = Number(month);
+
+    return (
+      !isWholeNumber(parsedMonth) ||
+      parsedMonth < 1 ||
+      !isValidNumber(amount) ||
+      amount < 0
+    );
+  });
+
+  if (invalidOverride) {
+    errors.monthlyExtraPrincipalOverrides =
+      "Monthly extra principal edits must be valid non-negative amounts.";
+  }
+
   return errors;
 }
 
@@ -246,6 +264,7 @@ export function generateLoanScenario(
       interest,
       scheduledPrincipal,
       balanceAfterScheduledPrincipal,
+      requestedExtraPrincipal,
       extraPrincipal,
       totalPayment,
       endingBalance,
@@ -378,6 +397,12 @@ function resolveRequestedExtraPrincipal(
   inputs: NormalizedLoanInputs,
   month: number,
 ): number {
+  const monthlyOverride = inputs.monthlyExtraPrincipalOverrides[month];
+
+  if (Number.isFinite(monthlyOverride)) {
+    return roundCurrency(Math.max(0, monthlyOverride));
+  }
+
   const recurringExtra =
     month >= inputs.recurringExtraStartMonth
       ? inputs.recurringExtraPrincipal

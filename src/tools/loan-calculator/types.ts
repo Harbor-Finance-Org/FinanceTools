@@ -1,4 +1,9 @@
-import type { FeeMode, YearMonth, YearMonthString } from "../shared/financeTypes";
+import type {
+  FeeMode,
+  MonthlyContributionOverrides,
+  YearMonth,
+  YearMonthString,
+} from "../shared/financeTypes";
 
 export type LoanInputs = {
   price: number;
@@ -13,6 +18,7 @@ export type LoanInputs = {
   recurringExtraStartYear: number;
   oneTimeExtraPrincipal: number;
   oneTimeExtraMonth: YearMonthString;
+  monthlyExtraPrincipalOverrides: MonthlyContributionOverrides;
 };
 
 export type LoanValidationKey =
@@ -25,7 +31,8 @@ export type LoanValidationKey =
   | "recurringExtraPrincipal"
   | "recurringExtraStartYear"
   | "oneTimeExtraPrincipal"
-  | "oneTimeExtraMonth";
+  | "oneTimeExtraMonth"
+  | "monthlyExtraPrincipalOverrides";
 
 export type LoanValidationErrors = Partial<Record<LoanValidationKey, string>>;
 
@@ -50,6 +57,7 @@ export type LoanMonthlyScheduleRow = {
   interest: number;
   scheduledPrincipal: number;
   balanceAfterScheduledPrincipal: number;
+  requestedExtraPrincipal: number;
   extraPrincipal: number;
   totalPayment: number;
   endingBalance: number;

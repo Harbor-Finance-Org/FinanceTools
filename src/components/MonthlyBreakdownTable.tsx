@@ -28,6 +28,7 @@ type MonthlyBreakdownTableProps<Row, Summary = Row> = {
   emptyMessage?: string;
   rowCountLabel?: string;
   minWidthClassName?: string;
+  maxHeightClassName?: string;
   expandAllByDefault?: boolean;
   defaultExpandedGroupCount?: number;
 };
@@ -54,6 +55,7 @@ export function MonthlyBreakdownTable<Row, Summary = Row>({
   emptyMessage = "No monthly rows to show.",
   rowCountLabel,
   minWidthClassName = "min-w-[980px]",
+  maxHeightClassName = "max-h-[720px]",
   expandAllByDefault = false,
   defaultExpandedGroupCount = 1,
 }: MonthlyBreakdownTableProps<Row, Summary>) {
@@ -115,13 +117,18 @@ export function MonthlyBreakdownTable<Row, Summary = Row>({
         </p>
       </div>
 
-      <div className="mt-5 overflow-x-auto rounded-2xl border border-line bg-white">
+      <div
+        className={`mt-5 overflow-auto rounded-2xl border border-line bg-white ${maxHeightClassName}`}
+      >
         {rows.length > 0 ? (
           <table className={`${minWidthClassName} w-full border-collapse text-left text-sm`}>
             <thead className="bg-pane text-xs uppercase tracking-[0.08em] text-muted-ink">
               <tr>
                 {columns.map((column) => (
-                  <th key={column.key} className="px-4 py-3 font-semibold">
+                  <th
+                    key={column.key}
+                    className="sticky top-0 z-20 bg-pane px-4 py-3 font-semibold shadow-[inset_0_-1px_0_#D9D9DE]"
+                  >
                     {column.header}
                   </th>
                 ))}

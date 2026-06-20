@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, RotateCcw } from "lucide-react";
 import { useCurrency } from "../../app/CurrencyContext";
 import { Field } from "../../components/Field";
 import {
@@ -49,6 +49,7 @@ const defaultInputs: LoanInputs = {
   recurringExtraStartYear: 1,
   oneTimeExtraPrincipal: 0,
   oneTimeExtraMonth: "2027-07",
+  monthlyExtraPrincipalOverrides: {},
 };
 
 const INTEREST_COLOR = "#F59E0B";
@@ -80,6 +81,41 @@ export function LoanCalculatorPage() {
       ...currentInputs,
       [key]: value,
     }));
+  }
+
+  function updateMonthlyExtraPrincipal(month: number, value: number) {
+    setInputs((currentInputs) => ({
+      ...currentInputs,
+      monthlyExtraPrincipalOverrides: {
+        ...currentInputs.monthlyExtraPrincipalOverrides,
+        [month]: Math.max(0, Number.isFinite(value) ? value : 0),
+      },
+    }));
+  }
+
+  function fillDownMonthlyExtraPrincipal(
+    startMonth: number,
+    value: number,
+    visibleRows: LoanBreakdownRow[],
+  ) {
+    const sanitizedValue = Math.max(0, Number.isFinite(value) ? value : 0);
+
+    setInputs((currentInputs: LoanInputs) => {
+      const monthlyExtraPrincipalOverrides = {
+        ...currentInputs.monthlyExtraPrincipalOverrides,
+      };
+
+      visibleRows
+        .filter((row) => row.month >= startMonth)
+        .forEach((row) => {
+          monthlyExtraPrincipalOverrides[row.month] = sanitizedValue;
+        });
+
+      return {
+        ...currentInputs,
+        monthlyExtraPrincipalOverrides,
+      };
+    });
   }
 
   return (
@@ -134,6 +170,9 @@ export function LoanCalculatorPage() {
           <LoanBreakdownTable
             comparison={comparison}
             formatCurrency={formatCurrency}
+            currencyCode={currencyCode}
+            onExtraPrincipalChange={updateMonthlyExtraPrincipal}
+            onFillDownExtraPrincipal={fillDownMonthlyExtraPrincipal}
           />
         </>
       ) : (
@@ -723,7 +762,7 @@ function TimingSection({
                   />
                   <Bar dataKey="interestSaved" name="Interest saved" radius={[4, 4, 0, 0]}>
                     {data.map((option) => (
-                      <Cell
+                        <Cell
                         key={option.startYear}
                         fill={
                           option.startYear === selectedStartYear
@@ -801,9 +840,19 @@ function TimingMetric({
 function LoanBreakdownTable({
   comparison,
   formatCurrency,
+  currencyCode,
+  onExtraPrincipalChange,
+  onFillDownExtraPrincipal,
 }: {
   comparison: LoanComparison;
   formatCurrency: (value: number) => string;
+  currencyCode: string;
+  onExtraPrincipalChange: (month: number, value: number) => void;
+  onFillDownExtraPrincipal: (
+    startMonth: number,
+    value: number,
+    visibleRows: LoanBreakdownRow[],
+  ) => void;
 }) {
   const rows = buildBreakdownRows(comparison);
   const columns: Array<
@@ -816,54 +865,95 @@ function LoanBreakdownTable({
       render: (row) => row.paymentDateLabel,
     },
     {
-      key: "withoutInterest",
-      header: "Interest without extras",
+      key: "principal",
+      header: "Principal",
       className: "whitespace-nowrap text-muted-ink",
-      render: (row) => formatCurrency(row.withoutInterest),
-      renderSummary: (summary) => formatCurrency(summary.withoutInterest),
+      render: (row) => formatCurrency(row.principal),
+      renderSummary: (summary) => formatCurrency(summary.principal),
     },
     {
-      key: "withInterest",
-      header: "Interest with extras",
+      key: "interest",
+      header: "Interest",
       className: "whitespace-nowrap text-muted-ink",
-      render: (row) => formatCurrency(row.withInterest),
-      renderSummary: (summary) => formatCurrency(summary.withInterest),
-    },
-    {
-      key: "scheduledPrincipal",
-      header: "Scheduled principal",
-      className: "whitespace-nowrap text-muted-ink",
-      render: (row) => formatCurrency(row.withScheduledPrincipal),
-      renderSummary: (summary) =>
-        formatCurrency(summary.withScheduledPrincipal),
+      render: (row) => formatCurrency(row.interest),
+      renderSummary: (summary) => formatCurrency(summary.interest),
     },
     {
       key: "extraPrincipal",
       header: "Extra principal",
-      className: "whitespace-nowrap font-medium text-[#0F766E]",
-      render: (row) => formatCurrency(row.extraPrincipal),
+      className: "min-w-[260px] font-medium text-[#0F766E]",
+      render: (row) => (
+        <div className="flex items-center gap-2">
+          <label className="relative block w-36">
+            <span className="sr-only">
+              Extra principal for {row.paymentDateLabel}
+            </span>
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-ink">
+              $
+            </span>
+            <input
+              type="number"
+              min={0}
+              step={100}
+              value={roundForInput(row.requestedExtraPrincipal)}
+              onChange={(event) =>
+                onExtraPrincipalChange(row.month, Number(event.target.value))
+              }
+              className="h-9 w-full rounded-lg border border-line bg-white pl-7 pr-12 text-sm font-semibold text-ink outline-none transition focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]"
+            />
+            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase tracking-normal text-muted-ink">
+              {currencyCode}
+            </span>
+          </label>
+          <button
+            type="button"
+            onClick={() =>
+              onFillDownExtraPrincipal(
+                row.month,
+                row.requestedExtraPrincipal,
+                rows,
+              )
+            }
+            className="inline-flex h-9 items-center gap-1 px-2.5 text-xs font-semibold text-[var(--color-accent)] hover:underline"
+            aria-label={`Fill ${formatCurrency(
+              row.requestedExtraPrincipal,
+            )} down from ${row.paymentDateLabel}`}
+            title="Fill this amount down the remaining rows"
+          >
+            <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+            Fill
+          </button>
+        </div>
+      ),
       renderSummary: (summary) => formatCurrency(summary.extraPrincipal),
     },
     {
-      key: "withoutBalance",
-      header: "Balance without extras",
+      key: "totalPayment",
+      header: "Total payment",
       className: "whitespace-nowrap text-muted-ink",
-      render: (row) => formatCurrency(row.withoutEndingBalance),
-      renderSummary: (summary) => formatCurrency(summary.withoutEndingBalance),
+      render: (row) => formatCurrency(row.totalPayment),
+      renderSummary: (summary) => formatCurrency(summary.totalPayment),
     },
     {
-      key: "withBalance",
-      header: "Balance with extras",
+      key: "remainingBalance",
+      header: "Remaining balance",
       className: "whitespace-nowrap font-medium text-ink",
-      render: (row) => formatCurrency(row.withEndingBalance),
-      renderSummary: (summary) => formatCurrency(summary.withEndingBalance),
+      render: (row) => formatCurrency(row.remainingBalance),
+      renderSummary: (summary) => formatCurrency(summary.remainingBalance),
+    },
+    {
+      key: "cumulativeInterest",
+      header: "Cumulative interest",
+      className: "whitespace-nowrap text-muted-ink",
+      render: (row) => formatCurrency(row.cumulativeInterest),
+      renderSummary: (summary) => formatCurrency(summary.cumulativeInterest),
     },
   ];
 
   return (
     <MonthlyBreakdownTable<LoanBreakdownRow, LoanBreakdownYear>
       title="Payment breakdown"
-      description="Expand a year to inspect the month-by-month balance, interest, scheduled principal, and extra principal."
+      description="Edit extra principal in any row. Fill copies that amount to the selected row and the rows below it, then the cards and charts above recalculate."
       rows={rows}
       columns={columns}
       getMonth={(row) => row.month}
@@ -872,8 +962,8 @@ function LoanBreakdownTable({
       getGroupLabel={(groupKey) => `Year ${groupKey}`}
       getGroupSubtitle={(_, groupRows) => `${groupRows.length} payments`}
       getGroupSummary={summarizeBreakdownRows}
-      rowCountLabel={`${comparison.baseline.rows.length} baseline payments`}
-      minWidthClassName="min-w-[1180px]"
+      rowCountLabel={`${comparison.withExtras.rows.length} projected payments`}
+      minWidthClassName="min-w-[1120px]"
       defaultExpandedGroupCount={2}
     />
   );
@@ -964,12 +1054,13 @@ type LoanBreakdownRow = {
   month: number;
   yearIndex: number;
   paymentDateLabel: string;
-  withoutInterest: number;
-  withInterest: number;
-  withScheduledPrincipal: number;
+  principal: number;
+  interest: number;
+  requestedExtraPrincipal: number;
   extraPrincipal: number;
-  withoutEndingBalance: number;
-  withEndingBalance: number;
+  totalPayment: number;
+  remainingBalance: number;
+  cumulativeInterest: number;
 };
 
 type LoanBreakdownYear = Omit<LoanBreakdownRow, "month" | "paymentDateLabel"> & {
@@ -977,25 +1068,18 @@ type LoanBreakdownYear = Omit<LoanBreakdownRow, "month" | "paymentDateLabel"> & 
 };
 
 function buildBreakdownRows(comparison: LoanComparison): LoanBreakdownRow[] {
-  const rowsWithExtras = new Map(
-    comparison.withExtras.rows.map((row) => [row.month, row]),
-  );
-
-  return comparison.baseline.rows.map((baselineRow) => {
-    const extraRow = rowsWithExtras.get(baselineRow.month);
-
-    return {
-      month: baselineRow.month,
-      yearIndex: baselineRow.yearIndex,
-      paymentDateLabel: baselineRow.paymentDateLabel,
-      withoutInterest: baselineRow.interest,
-      withInterest: extraRow?.interest ?? 0,
-      withScheduledPrincipal: extraRow?.scheduledPrincipal ?? 0,
-      extraPrincipal: extraRow?.extraPrincipal ?? 0,
-      withoutEndingBalance: baselineRow.endingBalance,
-      withEndingBalance: extraRow?.endingBalance ?? 0,
-    };
-  });
+  return comparison.withExtras.rows.map((row) => ({
+    month: row.month,
+    yearIndex: row.yearIndex,
+    paymentDateLabel: row.paymentDateLabel,
+    principal: row.scheduledPrincipal,
+    interest: row.interest,
+    requestedExtraPrincipal: row.requestedExtraPrincipal,
+    extraPrincipal: row.extraPrincipal,
+    totalPayment: row.totalPayment,
+    remainingBalance: row.endingBalance,
+    cumulativeInterest: row.cumulativeInterest,
+  }));
 }
 
 function summarizeBreakdownRows(rows: LoanBreakdownRow[]): LoanBreakdownYear {
@@ -1004,12 +1088,13 @@ function summarizeBreakdownRows(rows: LoanBreakdownRow[]): LoanBreakdownYear {
   return {
     yearIndex: rows[0]?.yearIndex ?? 0,
     paymentCount: rows.length,
-    withoutInterest: sumRows(rows, "withoutInterest"),
-    withInterest: sumRows(rows, "withInterest"),
-    withScheduledPrincipal: sumRows(rows, "withScheduledPrincipal"),
+    principal: sumRows(rows, "principal"),
+    interest: sumRows(rows, "interest"),
+    requestedExtraPrincipal: sumRows(rows, "requestedExtraPrincipal"),
     extraPrincipal: sumRows(rows, "extraPrincipal"),
-    withoutEndingBalance: lastRow?.withoutEndingBalance ?? 0,
-    withEndingBalance: lastRow?.withEndingBalance ?? 0,
+    totalPayment: sumRows(rows, "totalPayment"),
+    remainingBalance: lastRow?.remainingBalance ?? 0,
+    cumulativeInterest: lastRow?.cumulativeInterest ?? 0,
   };
 }
 
@@ -1017,13 +1102,18 @@ function sumRows(
   rows: LoanBreakdownRow[],
   key: keyof Pick<
     LoanBreakdownRow,
-    | "withoutInterest"
-    | "withInterest"
-    | "withScheduledPrincipal"
+    | "principal"
+    | "interest"
+    | "requestedExtraPrincipal"
     | "extraPrincipal"
+    | "totalPayment"
   >,
 ): number {
   return rows.reduce((total, row) => total + row[key], 0);
+}
+
+function roundForInput(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function anatomyLabel(name: string): string {
